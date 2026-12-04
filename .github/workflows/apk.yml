@@ -79,9 +79,18 @@ jobs:
           key: pip-${{ hashFiles('requirements.txt', 'buildozer.spec') }}
 
       - name: Buildozer + Cython
+        # virtualenv SABİT: yeni virtualenv (21.x) p4a'nın venv'ini sistemdeki
+        # Python 3.14 ile kurup pip'i bozuyordu ("capture_logging" ImportError).
         run: |
           python -m pip install --upgrade pip
-          pip install "buildozer==1.5.0" "cython<3.0" virtualenv
+          pip install "buildozer==1.5.0" "cython==0.29.37" "virtualenv==20.26.6" \
+                      "setuptools<70" wheel
+
+      - name: Python sürümü (teşhis)
+        run: |
+          python --version
+          python -c "import virtualenv, sys; print('virtualenv', virtualenv.__version__)"
+          echo "PATH python'ları:"; ls -1 /opt/hostedtoolcache/Python/*/x64/bin/python3* 2>/dev/null | head
 
       - name: Buildozer önbelleği (SDK/NDK/yerel derlemeler)
         uses: actions/cache@v4
@@ -101,8 +110,11 @@ jobs:
           echo "Sürüm: ${SURUM}"
 
       - name: Debug APK derle
+        # `yes |` KULLANILMAZ: boru hattı buildozer'ın çıkış kodunu yutuyor ve
+        # boru kapanınca "yes: Broken pipe" ile iş başarısız görünüyor.
         run: |
-          yes | buildozer -v android debug 2>&1 | tail -n 200
+          set -o pipefail
+          buildozer -v android debug 2>&1 | tee buildozer-debug.log | tail -n 400
 
       - name: Debug APK'yı yükle
         uses: actions/upload-artifact@v4
@@ -134,8 +146,9 @@ jobs:
           P4A_RELEASE_KEYALIAS: ${{ secrets.KEYSTORE_ALIAS }}
           P4A_RELEASE_KEYALIAS_PASSWD: ${{ secrets.KEYSTORE_KEY_PASS }}
         run: |
-          yes | buildozer -v android release 2>&1 | tail -n 200
-          yes | buildozer -v android aab 2>&1 | tail -n 200 || true
+          set -o pipefail
+          buildozer -v android release 2>&1 | tee buildozer-release.log | tail -n 400
+          buildozer -v android aab 2>&1 | tee buildozer-aab.log | tail -n 400 || true
           rm -f release.keystore .buildozer_keystore.json
 
       - name: İmzalı çıktıları yükle
@@ -167,6 +180,7 @@ jobs:
         with:
           name: buildozer-log
           path: |
+            buildozer-*.log
             .buildozer/android/platform/build-*/build.log
             ~/.buildozer/android/platform/build-*/build.log
           if-no-files-found: ignore
