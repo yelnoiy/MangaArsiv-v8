@@ -59,6 +59,10 @@ android.enable_androidx = True
 #   api.github.com, github.com, objects.githubusercontent.com
 android.add_queries = android.intent.action.VIEW,android.intent.action.SEND
 
+# Release çıktısı: APK (yükleme için) + AAB (Play Store için)
+android.release_artifact = apk
+android.debug_artifact = apk
+
 # ---------------------------------------------------------------- p4a
 # p4a sürümü SABİT: geliştirme dalı (master) Python 3.14 hedefliyor ve
 # venv'i bozuk kuruyor (pip "capture_logging" ImportError). v2024.01.21
