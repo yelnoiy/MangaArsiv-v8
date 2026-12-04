@@ -86,6 +86,26 @@ jobs:
           pip install "buildozer==1.5.0" "cython==0.29.37" "virtualenv==20.26.6" \
                       "setuptools<70" wheel
 
+      - name: p4a 2024.1.21 kaynağı (Python 3.11 hedefli)
+        # Buildozer, p4a'yı kendisi indirirken geliştirme dalını alıyor ve
+        # Python 3.14 için venv kurup pip'i bozuyor. Kararlı sürümü biz
+        # indiriyoruz; buildozer `p4a.branch = 2024.1.21` sayesinde bunu
+        # kullanır (~/.buildozer/android/platform/python-for-android).
+        run: |
+          P4A=~/.buildozer/android/platform/python-for-android
+          rm -rf "$P4A"
+          git clone --depth 1 --branch 2024.1.21 \
+            https://github.com/kivy/python-for-android.git "$P4A"
+          cd "$P4A"
+          echo "p4a commit: $(git rev-parse --short HEAD)"
+          python3 - <<'EOF'
+          import re, pathlib
+          p = pathlib.Path("pythonforandroid/recommendations.py")
+          t = p.read_text()
+          for m in re.finditer(r"^(\w*python\w*)\s*=\s*(.+)$", t, re.M):
+              print(m.group(1), "=", m.group(2))
+          EOF
+
       - name: Python sürümü (teşhis)
         run: |
           python --version
