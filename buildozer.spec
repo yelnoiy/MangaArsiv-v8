@@ -60,10 +60,10 @@ android.enable_androidx = True
 android.add_queries = android.intent.action.VIEW,android.intent.action.SEND
 
 # ---------------------------------------------------------------- p4a
-# p4a sürümü SABİT: geliştirme dalı Python 3.14 hedefliyor ve venv'i
-# bozuk kuruyor (pip "capture_logging" ImportError). 2024.1.21 kararlı
-# sürüm Python 3.11 kullanır ve kivy 2.3.1 ile uyumludur.
-p4a.branch = 2024.1.21
+# p4a sürümü SABİT: geliştirme dalı (master) Python 3.14 hedefliyor ve
+# venv'i bozuk kuruyor (pip "capture_logging" ImportError). v2024.01.21
+# etiketi Python 3.11.5 kullanır, NDK 25b ister — kivy 2.3.1 ile uyumlu.
+p4a.branch = v2024.01.21
 
 # ---------------------------------------------------------------- buildozer
 [buildozer]
