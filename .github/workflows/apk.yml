@@ -31,10 +31,10 @@ on:
       - "servisler/**"
   workflow_dispatch:
     inputs:
-      surum:
-        description: "Sürüm etiketi (ör. 8.0.0)"
-        required: false
-        default: ""
+      release:
+        description: "İmzalı release de üret (sırlar tanımlıysa)"
+        type: boolean
+        default: false
 
 concurrency:
   group: apk-${{ github.ref }}
@@ -47,7 +47,10 @@ jobs:
   derle:
     name: Buildozer (debug + release)
     runs-on: ubuntu-22.04
-    timeout-minutes: 90
+    timeout-minutes: 120
+    env:
+      # Sır tanımlı mı — release adımlarını buna göre açarız.
+      SIR_VAR: ${{ secrets.KEYSTORE_B64 != '' }}
 
     steps:
       - uses: actions/checkout@v4
@@ -98,19 +101,6 @@ jobs:
             https://github.com/kivy/python-for-android.git "$P4A"
           cd "$P4A"
           echo "p4a commit: $(git rev-parse --short HEAD)"
-          python3 - <<'EOF'
-          import re, pathlib
-          p = pathlib.Path("pythonforandroid/recommendations.py")
-          t = p.read_text()
-          for m in re.finditer(r"^(\w*python\w*)\s*=\s*(.+)$", t, re.M):
-              print(m.group(1), "=", m.group(2))
-          EOF
-
-      - name: Python sürümü (teşhis)
-        run: |
-          python --version
-          python -c "import virtualenv, sys; print('virtualenv', virtualenv.__version__)"
-          echo "PATH python'ları:"; ls -1 /opt/hostedtoolcache/Python/*/x64/bin/python3* 2>/dev/null | head
 
       - name: Buildozer önbelleği (SDK/NDK/yerel derlemeler)
         uses: actions/cache@v4
@@ -144,42 +134,55 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-      - name: Keystore hazırla (imzalı release)
-        if: startsWith(github.ref, 'refs/tags/v') && env.KEYSTORE_B64 != ''
-        env:
-          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+      # ------------------------------------------------ imzalı release
+      - name: Keystore hazırla
+        if: env.SIR_VAR == 'true' && (startsWith(github.ref, 'refs/tags/v') || inputs.release)
         run: |
-          echo "$KEYSTORE_B64" | base64 -d > release.keystore
+          mkdir -p keys
+          echo "$KEYSTORE_B64" | base64 -d > keys/release.keystore
           cat > .buildozer_keystore.json <<EOF
-          {"keystore": "release.keystore",
-           "alias": "${{ secrets.KEYSTORE_ALIAS }}",
-           "storepass": "${{ secrets.KEYSTORE_STORE_PASS }}",
-           "keypass": "${{ secrets.KEYSTORE_KEY_PASS }}"}
+          {"keystore": "keys/release.keystore",
+           "alias": "$KEYSTORE_ALIAS",
+           "storepass": "$KEYSTORE_STORE_PASS",
+           "keypass": "$KEYSTORE_KEY_PASS"}
           EOF
-
-      - name: İmzalı release APK + AAB derle
-        if: startsWith(github.ref, 'refs/tags/v') && env.KEYSTORE_B64 != ''
+          echo "Keystore hazır: $(ls -l keys/release.keystore | awk '{print $5}') bayt"
         env:
           KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
-          P4A_RELEASE_KEYSTORE: ${{ github.workspace }}/release.keystore
-          P4A_RELEASE_KEYSTORE_PASSWD: ${{ secrets.KEYSTORE_STORE_PASS }}
-          P4A_RELEASE_KEYALIAS: ${{ secrets.KEYSTORE_ALIAS }}
-          P4A_RELEASE_KEYALIAS_PASSWD: ${{ secrets.KEYSTORE_KEY_PASS }}
+          KEYSTORE_ALIAS: ${{ secrets.KEYSTORE_ALIAS }}
+          KEYSTORE_STORE_PASS: ${{ secrets.KEYSTORE_STORE_PASS }}
+          KEYSTORE_KEY_PASS: ${{ secrets.KEYSTORE_KEY_PASS }}
+
+      - name: İmzalı release APK derle
+        if: env.SIR_VAR == 'true' && (startsWith(github.ref, 'refs/tags/v') || inputs.release)
         run: |
           set -o pipefail
           buildozer -v android release 2>&1 | tee buildozer-release.log | tail -n 400
-          buildozer -v android aab 2>&1 | tee buildozer-aab.log | tail -n 400 || true
-          rm -f release.keystore .buildozer_keystore.json
 
-      - name: İmzalı çıktıları yükle
-        if: startsWith(github.ref, 'refs/tags/v') && env.KEYSTORE_B64 != ''
-        env:
-          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+      - name: AAB derle (Play Store)
+        if: env.SIR_VAR == 'true' && (startsWith(github.ref, 'refs/tags/v') || inputs.release)
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          buildozer -v android aab 2>&1 | tee buildozer-aab.log | tail -n 400
+
+      - name: İmza doğrula
+        if: env.SIR_VAR == 'true' && (startsWith(github.ref, 'refs/tags/v') || inputs.release)
+        run: |
+          APK=$(ls -t bin/*-release-*.apk 2>/dev/null | head -1)
+          if [ -z "$APK" ]; then APK=$(ls -t bin/*.apk | head -1); fi
+          echo "APK: $APK"
+          APKSIGNER=$(find ~/.buildozer/android/platform/android-sdk -name apksigner | head -1)
+          "$APKSIGNER" verify --print-certs "$APK"
+          rm -f keys/release.keystore .buildozer_keystore.json
+
+      - name: Release çıktılarını yükle
+        if: env.SIR_VAR == 'true' && (startsWith(github.ref, 'refs/tags/v') || inputs.release)
         uses: actions/upload-artifact@v4
         with:
           name: manga-arsiv-release
           path: |
-            bin/*.apk
+            bin/*-release*.apk
             bin/*.aab
           if-no-files-found: warn
           retention-days: 90
@@ -198,7 +201,6 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: buildozer-log
           path: |
             buildozer-*.log
             .buildozer/android/platform/build-*/build.log
