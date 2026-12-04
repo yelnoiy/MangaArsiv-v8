@@ -59,6 +59,14 @@ android.enable_androidx = True
 #   api.github.com, github.com, objects.githubusercontent.com
 android.add_queries = android.intent.action.VIEW,android.intent.action.SEND
 
+# Oryantasyon: manga okuyucu dikey VE yatay kullanılır (çift sayfa modu).
+# Boş bırakılırsa Buildozer varsayılanı "landscape" uygular ve uygulama
+# dikey tutulamaz.
+android.orientation = portrait,landscape
+
+# Tam ekran (immersive) main.py -> cekirdek/android.py tarafından yönetilir
+android.fullscreen = 1
+
 # Release çıktısı: APK (yükleme için) + AAB (Play Store için)
 android.release_artifact = apk
 android.debug_artifact = apk
