@@ -7,7 +7,7 @@
 # burada yalnızca masaüstünde test edilen sürümler listelenir.
 
 kivy==2.3.1
-kivymd==1.2.0
+# kivymd==1.2.0  # isteğe bağlı; Android derlemesinde KULLANILMAZ
 pillow>=10.0
 requests>=2.31
 urllib3>=2.0
