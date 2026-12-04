@@ -1,17 +1,44 @@
 name: APK derle
 
+# Tek dosya = tek derleme. Yalnızca `buildozer.spec`, kaynak kodu, ikon ya da
+# iş akışı değiştiğinde çalışır; README/doküman değişiklikleri derleme tetiklemez.
 on:
   push:
     branches: [main]
     tags: ["v*"]
+    paths:
+      - "main.py"
+      - "buildozer.spec"
+      - "requirements.txt"
+      - "ikon.png"
+      - "cekirdek/**"
+      - "kaynaklar/**"
+      - "tema/**"
+      - "bilesenler/**"
+      - "ekranlar/**"
+      - "servisler/**"
+      - ".github/workflows/apk.yml"
   pull_request:
     branches: [main]
+    paths:
+      - "main.py"
+      - "buildozer.spec"
+      - "cekirdek/**"
+      - "kaynaklar/**"
+      - "tema/**"
+      - "bilesenler/**"
+      - "ekranlar/**"
+      - "servisler/**"
   workflow_dispatch:
     inputs:
       surum:
         description: "Sürüm etiketi (ör. 8.0.0)"
         required: false
         default: ""
+
+concurrency:
+  group: apk-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: write
