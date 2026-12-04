@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+.venv/
+.buildozer/
+bin/
+testler/_testveri/
+~/.manga-arsiv/
+.kivy/
+*.keystore
+.buildozer_keystore.json
+_src/
