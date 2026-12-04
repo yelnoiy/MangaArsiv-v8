@@ -1,0 +1,63 @@
+[app]
+
+# ---------------------------------------------------------------- kimlik
+title = Manga Arşiv
+package.name = mangaarsiv
+package.domain = com.mangaarsiv
+
+source.dir = .
+source.include_exts = py,png,jpg,jpeg,webp,json,ttf,otf,atlas,kv
+source.exclude_dirs = testler,_src,.git,.github,__pycache__,bin,dist,build
+source.exclude_patterns = *.pyc,*.apk,*.aab,*.zip,README*.md,DURUM.md
+
+# ---------------------------------------------------------------- sürüm
+version = 8.0.0
+
+# ---------------------------------------------------------------- python
+requirements = python3,kivy==2.3.1,kivymd==1.2.0,pillow,requests,urllib3,certifi,chardet,idna,pyjnius,plyer,android,pygments,docutils
+
+# Gereksinimler:
+#   kivy 2.3.1     — Buildozer/NDK ile en uyumlu sürüm
+#   kivymd 1.2.0   — modern bileşenler (yoksa bilesenler/taban.py saf Kivy'ye düşer)
+#   pillow         — WebP/JPEG kod çözme, döşeme (tile) bölme
+#   requests       — HTTP (urllib3 ile); cihaz içi bağlantı havuzu
+#   pyjnius        — Android API'leri (ekran açık tutma, parlaklık, bildirim, SAF)
+#   plyer          — pil/depolama bilgisi gibi yardımcılar
+#   android        — app_storage_path()
+#   pygments/docutils — KivyMD'nin istediği bağımlılıklar
+
+# ---------------------------------------------------------------- android
+android.api = 34
+android.minapi = 26
+android.ndk = 25b
+android.ndk_api = 26
+android.archs = arm64-v8a, armeabi-v7a
+android.allow_backup = False
+android.accept_sdk_license = True
+android.wakelock = True
+android.presplash_color = #0F1115
+android.icon.filename = ikon.png
+android.icon.filename_svg = ikon.png
+
+# İzinler — en az ayrıcalık:
+#   INTERNET            → içerik çekme
+#   ACCESS_NETWORK_STATE→ çevrimdışı algılama
+#   WAKE_LOCK           → indirme sırasında uyanık kalma
+#   FOREGROUND_SERVICE  → indirme servisi
+#   FOREGROUND_SERVICE_DATA_SYNC → Android 14 zorunlu
+#   POST_NOTIFICATIONS  → Android 13+ bildirim izni (çalışma anında istenir)
+android.permissions = INTERNET,ACCESS_NETWORK_STATE,WAKE_LOCK,FOREGROUND_SERVICE,FOREGROUND_SERVICE_DATA_SYNC,POST_NOTIFICATIONS
+
+# Android 13+ bildirim izni çalışma anında istenir (servisler/bildirim.py)
+android.enable_androidx = True
+
+# ---------------------------------------------------------------- kaynaklar
+# Uygulama yalnızca şu alan adlarına bağlanır (cekirdek/ag.py):
+#   mangtto.com, cdn.zukrein.com, zukrein.com, anilist.co,
+#   api.github.com, github.com, objects.githubusercontent.com
+android.add_queries = android.intent.action.VIEW,android.intent.action.SEND
+
+# ---------------------------------------------------------------- buildozer
+[buildozer]
+log_level = 2
+warn_on_root = 1
