@@ -1,0 +1,146 @@
+name: APK derle
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      surum:
+        description: "Sürüm etiketi (ör. 8.0.0)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+jobs:
+  derle:
+    name: Buildozer (debug + release)
+    runs-on: ubuntu-22.04
+    timeout-minutes: 90
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Java 17 (Android Gradle için)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Sistem paketleri
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            git zip unzip openjdk-17-jdk python3-pip autoconf libtool \
+            pkg-config zlib1g-dev libncurses5-dev libncursesw5-dev \
+            libtinfo6 cmake libffi-dev libssl-dev libltdl-dev ccache \
+            build-essential libsqlite3-dev
+
+      - name: pip önbelleği
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/pip
+          key: pip-${{ hashFiles('requirements.txt', 'buildozer.spec') }}
+
+      - name: Buildozer + Cython
+        run: |
+          python -m pip install --upgrade pip
+          pip install "buildozer==1.5.0" "cython<3.0" virtualenv
+
+      - name: Buildozer önbelleği (SDK/NDK/yerel derlemeler)
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.buildozer
+            .buildozer
+          key: buildozer-${{ hashFiles('buildozer.spec') }}
+          restore-keys: |
+            buildozer-
+
+      - name: Sürüm damgası
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          SURUM="${GITHUB_REF_NAME#v}"
+          sed -i "s/^version = .*/version = ${SURUM}/" buildozer.spec
+          echo "Sürüm: ${SURUM}"
+
+      - name: Debug APK derle
+        run: |
+          yes | buildozer -v android debug 2>&1 | tail -n 200
+
+      - name: Debug APK'yı yükle
+        uses: actions/upload-artifact@v4
+        with:
+          name: manga-arsiv-debug
+          path: bin/*.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Keystore hazırla (imzalı release)
+        if: startsWith(github.ref, 'refs/tags/v') && env.KEYSTORE_B64 != ''
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+        run: |
+          echo "$KEYSTORE_B64" | base64 -d > release.keystore
+          cat > .buildozer_keystore.json <<EOF
+          {"keystore": "release.keystore",
+           "alias": "${{ secrets.KEYSTORE_ALIAS }}",
+           "storepass": "${{ secrets.KEYSTORE_STORE_PASS }}",
+           "keypass": "${{ secrets.KEYSTORE_KEY_PASS }}"}
+          EOF
+
+      - name: İmzalı release APK + AAB derle
+        if: startsWith(github.ref, 'refs/tags/v') && env.KEYSTORE_B64 != ''
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+          P4A_RELEASE_KEYSTORE: ${{ github.workspace }}/release.keystore
+          P4A_RELEASE_KEYSTORE_PASSWD: ${{ secrets.KEYSTORE_STORE_PASS }}
+          P4A_RELEASE_KEYALIAS: ${{ secrets.KEYSTORE_ALIAS }}
+          P4A_RELEASE_KEYALIAS_PASSWD: ${{ secrets.KEYSTORE_KEY_PASS }}
+        run: |
+          yes | buildozer -v android release 2>&1 | tail -n 200
+          yes | buildozer -v android aab 2>&1 | tail -n 200 || true
+          rm -f release.keystore .buildozer_keystore.json
+
+      - name: İmzalı çıktıları yükle
+        if: startsWith(github.ref, 'refs/tags/v') && env.KEYSTORE_B64 != ''
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: manga-arsiv-release
+          path: |
+            bin/*.apk
+            bin/*.aab
+          if-no-files-found: warn
+          retention-days: 90
+
+      - name: Release'e ekle
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            bin/*.apk
+            bin/*.aab
+          generate_release_notes: true
+          fail_on_unmatched_files: false
+
+      - name: Derleme günlüğü (hata ayıklama)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: buildozer-log
+          path: |
+            .buildozer/android/platform/build-*/build.log
+            ~/.buildozer/android/platform/build-*/build.log
+          if-no-files-found: ignore
+          retention-days: 7
