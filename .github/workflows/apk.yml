@@ -155,9 +155,13 @@ jobs:
 
       - name: İmzalı release APK derle
         if: env.SIR_VAR == 'true' && (startsWith(github.ref, 'refs/tags/v') || inputs.release)
+        # Buildozer 1.5.0 `android release` ile APK'yı İMZALAMIYOR; yalnızca
+        # "-release-unsigned.apk" üretiyor. Bu yüzden önce imzasız derleyip
+        # sonra apksigner ile kendi keystore'umuzla imzalıyoruz.
         run: |
           set -o pipefail
           buildozer -v android release 2>&1 | tee buildozer-release.log | tail -n 400
+          ls -l bin/
 
       - name: AAB derle (Play Store)
         if: env.SIR_VAR == 'true' && (startsWith(github.ref, 'refs/tags/v') || inputs.release)
@@ -166,14 +170,42 @@ jobs:
           set -o pipefail
           buildozer -v android aab 2>&1 | tee buildozer-aab.log | tail -n 400
 
+      - name: APK imzala (apksigner, zipalign)
+        if: env.SIR_VAR == 'true' && (startsWith(github.ref, 'refs/tags/v') || inputs.release)
+        env:
+          KEYSTORE_STORE_PASS: ${{ secrets.KEYSTORE_STORE_PASS }}
+          KEYSTORE_ALIAS: ${{ secrets.KEYSTORE_ALIAS }}
+          KEYSTORE_KEY_PASS: ${{ secrets.KEYSTORE_KEY_PASS }}
+        run: |
+          set -e
+          SDK=~/.buildozer/android/platform/android-sdk
+          BUILD_TOOLS=$(ls -d "$SDK"/build-tools/* | sort -V | tail -1)
+          APKSIGNER="$BUILD_TOOLS/apksigner"
+          ZIPALIGN=$(ls "$SDK"/build-tools/*/zipalign | sort -V | tail -1)
+          UNSIGNED=$(ls -t bin/*-release-unsigned.apk | head -1)
+          SURUM=$(grep -m1 '^version = ' buildozer.spec | sed 's/.*= *//')
+          IMZALI="bin/mangaarsiv-${SURUM}-arm64-v8a_armeabi-v7a-release.apk"
+          echo "İmzasız: $UNSIGNED"
+          "$ZIPALIGN" -p -f 4 "$UNSIGNED" bin/aligned.apk
+          "$APKSIGNER" sign \
+            --ks keys/release.keystore \
+            --ks-key-alias "$KEYSTORE_ALIAS" \
+            --ks-pass "pass:$KEYSTORE_STORE_PASS" \
+            --key-pass "pass:$KEYSTORE_KEY_PASS" \
+            --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true \
+            --out "$IMZALI" bin/aligned.apk
+          rm -f bin/aligned.apk
+          echo "İmzalı APK: $IMZALI ($(du -h "$IMZALI" | cut -f1))"
+
       - name: İmza doğrula
         if: env.SIR_VAR == 'true' && (startsWith(github.ref, 'refs/tags/v') || inputs.release)
         run: |
-          APK=$(ls -t bin/*-release-*.apk 2>/dev/null | head -1)
-          if [ -z "$APK" ]; then APK=$(ls -t bin/*.apk | head -1); fi
-          echo "APK: $APK"
-          APKSIGNER=$(find ~/.buildozer/android/platform/android-sdk -name apksigner | head -1)
-          "$APKSIGNER" verify --print-certs "$APK"
+          set -e
+          SDK=~/.buildozer/android/platform/android-sdk
+          APKSIGNER=$(ls "$SDK"/build-tools/*/apksigner | sort -V | tail -1)
+          APK=$(ls -t bin/*-release.apk | head -1)
+          echo "Doğrulanan: $APK"
+          "$APKSIGNER" verify --verbose --print-certs "$APK"
           rm -f keys/release.keystore .buildozer_keystore.json
 
       - name: Release çıktılarını yükle
@@ -182,7 +214,7 @@ jobs:
         with:
           name: manga-arsiv-release
           path: |
-            bin/*-release*.apk
+            bin/*-release.apk
             bin/*.aab
           if-no-files-found: warn
           retention-days: 90
@@ -192,7 +224,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: |
-            bin/*.apk
+            bin/*-release.apk
             bin/*.aab
           generate_release_notes: true
           fail_on_unmatched_files: false
