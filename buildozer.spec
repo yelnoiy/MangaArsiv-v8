@@ -14,11 +14,13 @@ source.exclude_patterns = *.pyc,*.apk,*.aab,*.zip,README*.md,DURUM.md
 version = 8.0.0
 
 # ---------------------------------------------------------------- python
-requirements = python3,kivy==2.3.1,kivymd==1.2.0,pillow,requests,urllib3,certifi,chardet,idna,pyjnius,plyer,android,pygments,docutils
+requirements = python3,kivy==2.3.1,pillow,requests,urllib3,certifi,chardet,idna,pyjnius,plyer,android,pygments,docutils
 
 # Gereksinimler:
 #   kivy 2.3.1     — Buildozer/NDK ile en uyumlu sürüm
-#   kivymd 1.2.0   — modern bileşenler (yoksa bilesenler/taban.py saf Kivy'ye düşer)
+#   kivymd YOK    — Android'de kurulmaz: kivymd 1.2.0 Python 3.14 için
+#                   wheel yayınlamıyor, p4a'nın pip --dry-run adımı patlıyor.
+#                   bilesenler/taban.py KivyMD yoksa saf Kivy'ye düşer.
 #   pillow         — WebP/JPEG kod çözme, döşeme (tile) bölme
 #   requests       — HTTP (urllib3 ile); cihaz içi bağlantı havuzu
 #   pyjnius        — Android API'leri (ekran açık tutma, parlaklık, bildirim, SAF)
