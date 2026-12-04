@@ -59,6 +59,12 @@ android.enable_androidx = True
 #   api.github.com, github.com, objects.githubusercontent.com
 android.add_queries = android.intent.action.VIEW,android.intent.action.SEND
 
+# ---------------------------------------------------------------- p4a
+# p4a sürümü SABİT: geliştirme dalı Python 3.14 hedefliyor ve venv'i
+# bozuk kuruyor (pip "capture_logging" ImportError). 2024.1.21 kararlı
+# sürüm Python 3.11 kullanır ve kivy 2.3.1 ile uyumludur.
+p4a.branch = 2024.1.21
+
 # ---------------------------------------------------------------- buildozer
 [buildozer]
 log_level = 2
